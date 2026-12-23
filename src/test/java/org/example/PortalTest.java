@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.mockito.Mockito.*;
 
-@SpringBootTest(properties={"portal.mail.enabled=false","portal.mail.host=","portal.profile-directory=${java.io.tmpdir}/penny-profile-${random.uuid}","portal.scheduler-enabled=false","portal.scheduler-directory=${java.io.tmpdir}/penny-tests-${random.uuid}"}) @AutoConfigureMockMvc
+@SpringBootTest(properties={"portal.allowed-origin=https://uat.example.test","portal.mail.enabled=false","portal.mail.host=","portal.profile-directory=${java.io.tmpdir}/penny-profile-${random.uuid}","portal.scheduler-enabled=false","portal.scheduler-directory=${java.io.tmpdir}/penny-tests-${random.uuid}"}) @AutoConfigureMockMvc
 class PortalTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -32,6 +32,13 @@ class PortalTest {
         mvc.perform(put("/api/saved-details").header("X-Portal-Token",t).contentType("application/json").content(body.replace("one@example.test","bad"))).andExpect(status().isBadRequest());
         mvc.perform(delete("/api/saved-details").header("X-Portal-Token",t).header("Origin","https://other.invalid")).andExpect(status().isForbidden());
         mvc.perform(delete("/api/saved-details").header("X-Portal-Token",t)).andExpect(status().isOk()).andExpect(jsonPath("$.notificationEmails").value(""));
+        verifyNoInteractions(journey,deletion);
+    }
+    @Test void configuredOriginStillRequiresPortalToken() throws Exception {
+        String t=token();
+        mvc.perform(get("/api/saved-details").header("Origin","https://uat.example.test")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/saved-details").header("Origin","https://uat.example.test").header("X-Portal-Token",t)).andExpect(status().isOk());
+        mvc.perform(get("/api/saved-details").header("Origin","https://uat.example.test.evil.invalid").header("X-Portal-Token",t)).andExpect(status().isForbidden());
         verifyNoInteractions(journey,deletion);
     }
     @Test void invalidEmailListsCannotStartOrScheduleRuns()throws Exception{

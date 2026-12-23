@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import java.util.*;
 import java.nio.file.Files;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -18,7 +19,8 @@ public class PortalController {
     private final SavedDetailsService details;
     private final SuccessNotifier notifications;
     private final String token=UUID.randomUUID().toString();
-    public PortalController(RunService runs,PortalSettings settings,ScheduleService schedules,AdminCleanupProperties admin,SavedDetailsService details,SuccessNotifier notifications) { this.runs=runs; this.settings=settings; this.schedules=schedules;this.admin=admin;this.details=details;this.notifications=notifications; }
+    private final String allowedOrigin;
+    public PortalController(RunService runs,PortalSettings settings,ScheduleService schedules,AdminCleanupProperties admin,SavedDetailsService details,SuccessNotifier notifications,@Value("${portal.allowed-origin:}") String allowedOrigin) { this.allowedOrigin=allowedOrigin; this.runs=runs; this.settings=settings; this.schedules=schedules;this.admin=admin;this.details=details;this.notifications=notifications; }
     @GetMapping("/saved-details") public Map<String,Object> savedDetails(@RequestHeader(value="X-Portal-Token",required=false) String supplied,@RequestHeader(value="Origin",required=false) String origin){authorize(supplied,origin);return Map.of("values",details.load(),"emailConfigured",notifications.configured());}
     @PutMapping("/saved-details") public Map<String,String> saveDetails(@RequestHeader(value="X-Portal-Token",required=false) String supplied,@RequestHeader(value="Origin",required=false) String origin,@RequestBody Map<String,String> values){authorize(supplied,origin);return details.save(values);}
     @DeleteMapping("/saved-details") public Map<String,String> clearDetails(@RequestHeader(value="X-Portal-Token",required=false) String supplied,@RequestHeader(value="Origin",required=false) String origin){authorize(supplied,origin);return details.clear();}
@@ -62,6 +64,10 @@ public class PortalController {
     }
     void authorize(String supplied,String origin) {
         if(!token.equals(supplied))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Use this local portal's current session");
-        if(origin!=null&&!origin.matches("http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?"))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Only the local portal may control runs");
+        if(!originAllowed(origin,allowedOrigin))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Only the local or explicitly trusted portal may control runs");
+    }
+    static boolean originAllowed(String origin,String allowedOrigin) {
+        return origin==null||origin.matches("http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?")||
+                (allowedOrigin!=null&&!allowedOrigin.isBlank()&&allowedOrigin.equals(origin));
     }
 }
