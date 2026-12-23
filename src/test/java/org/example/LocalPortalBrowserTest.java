@@ -13,7 +13,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"portal.mail.enabled=false","portal.mail.host=","portal.profile-directory=${java.io.tmpdir}/penny-profile-${random.uuid}","portal.scheduler-enabled=false","portal.scheduler-directory=${java.io.tmpdir}/penny-ui-tests-${random.uuid}"})
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"server.servlet.context-path=/pennydrop","portal.mail.enabled=false","portal.mail.host=","portal.profile-directory=${java.io.tmpdir}/penny-profile-${random.uuid}","portal.scheduler-enabled=false","portal.scheduler-directory=${java.io.tmpdir}/penny-ui-tests-${random.uuid}"})
 @EnabledIfSystemProperty(named="localBrowserTest",matches="true")
 class LocalPortalBrowserTest {
     @LocalServerPort int port;
@@ -30,10 +30,12 @@ class LocalPortalBrowserTest {
         if(System.getProperty("localChromeBinary")!=null)options.setBinary(System.getProperty("localChromeBinary"));
         ChromeDriver driver=new ChromeDriver(options);
         try {
-            driver.get("http://127.0.0.1:"+port+"/");
+            driver.get("http://127.0.0.1:"+port+"/pennydrop/");
             WebDriverWait wait=new WebDriverWait(driver,Duration.ofSeconds(15));
             wait.until(ExpectedConditions.elementToBeClickable(By.id("runButton")));
             verifyNoInteractions(journey);
+            assertThat(driver.findElement(By.cssSelector("link[rel=stylesheet]")).getAttribute("href")).contains("/pennydrop/style.css");
+            assertThat(((JavascriptExecutor)driver).executeScript("return getComputedStyle(document.querySelector('main')).maxWidth;")).isEqualTo("1320px");
             assertThat(driver.findElement(By.id("fixedOtpLabel")).isDisplayed()).isFalse();
             new Select(driver.findElement(By.name("otpMode"))).selectByValue("FIXED");
             assertThat(driver.findElement(By.id("fixedOtpLabel")).isDisplayed()).isTrue();

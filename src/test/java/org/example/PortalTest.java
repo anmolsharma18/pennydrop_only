@@ -45,8 +45,9 @@ class PortalTest {
         mvc.perform(get("/index.html"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("/app.js?v=20261211-frequency")));
-        mvc.perform(get("/app.js?v=20261211-frequency"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("./app.js?v=20261223-prefix")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("./style.css?v=20261223-prefix")));
+        mvc.perform(get("/app.js?v=20261223-prefix"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("const journeyFields=")));

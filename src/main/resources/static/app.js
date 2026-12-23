@@ -1,6 +1,13 @@
 'use strict';
 const form=document.querySelector('#runForm');
 const $=s=>document.querySelector(s);
+const portalBase=new URL('.',window.location.href);
+function portalUrl(path){
+ const url=new URL(path,portalBase);
+ if(url.origin!==portalBase.origin)throw new Error('Unexpected portal URL origin');
+ if(url.pathname.startsWith(portalBase.pathname))return url.href;
+ return new URL(url.pathname.replace(/^\/+/, '')+url.search+url.hash,portalBase).href;
+}
 let config, currentRun, polling, launching=false;
 let screenshotSignature='';
 let scheduleSignature='';
@@ -40,14 +47,14 @@ $('#clearDetails').addEventListener('click',async()=>{try{
  const values=await api('/api/saved-details',{method:'DELETE',headers:scheduleHeaders()});applySaved(values);
  setText('#savedDetailsMessage','Saved details and email addresses cleared. Existing schedules keep their own saved inputs.');
 }catch(e){setText('#formError',e.message);}});
-async function api(path,options){const response=await fetch(path,{cache:'no-store',...options}); const data=await response.json(); if(!response.ok)throw new Error([data.error,...(data.details??[])].join('\n'));return data;}
+async function api(path,options){const response=await fetch(portalUrl(path),{cache:'no-store',...options}); const data=await response.json(); if(!response.ok)throw new Error([data.error,...(data.details??[])].join('\n'));return data;}
 function render(run){currentRun=run;setText('#status',run.status);setText('#step',run.step);setText('#runId',`Run ${run.id} · ${run.startedAt}`);setText('#runError',run.error);setText('#emailOutcome',run.notificationPending?'Preparing notification after this run':(run.diagnostics?.emailNotification?.message??''));$('#download').disabled=false;
  const shots=run.screenshots??[];const signature=shots.map(s=>s.url).join('|');$('#screenshotsPanel').hidden=!shots.length;
  setText('#resultPageUrl',run.diagnostics?.resultPage?.url?`Resulting page: ${run.diagnostics.resultPage.url}`:'');
- if(signature!==screenshotSignature){screenshotSignature=signature;$('#screenshotGallery').replaceChildren(...shots.map(s=>{const figure=document.createElement('figure');const caption=document.createElement('figcaption');caption.textContent=({'bank-popup':'Bank popup when displayed','bank-popup-before-proceed':'Bank popup immediately before Proceed','result-page':'Page after popup Proceed','admin-matched-entry':'Matched maker-checker entry','admin-delete-confirmation':'Deletion reason before Confirm Delete','admin-delete-success':'Admin deletion success popup','failure':'Failure screenshot'})[s.label]??s.label;const link=document.createElement('a');link.href=s.url;link.target='_blank';link.rel='noopener';const img=document.createElement('img');img.src=s.url;img.alt=caption.textContent;link.append(img);figure.append(caption,link);return figure;}));}
+ if(signature!==screenshotSignature){screenshotSignature=signature;$('#screenshotGallery').replaceChildren(...shots.map(s=>{const figure=document.createElement('figure');const caption=document.createElement('figcaption');caption.textContent=({'bank-popup':'Bank popup when displayed','bank-popup-before-proceed':'Bank popup immediately before Proceed','result-page':'Page after popup Proceed','admin-matched-entry':'Matched maker-checker entry','admin-delete-confirmation':'Deletion reason before Confirm Delete','admin-delete-success':'Admin deletion success popup','failure':'Failure screenshot'})[s.label]??s.label;const link=document.createElement('a');link.href=portalUrl(s.url);link.target='_blank';link.rel='noopener';const img=document.createElement('img');img.src=portalUrl(s.url);img.alt=caption.textContent;link.append(img);figure.append(caption,link);return figure;}));}
  setText('#workflowStage',run.kind==='DELETE_ONLY'?`Delete only · ${run.workflowStage??''}`:`${run.workflowStage??''} · OTP entered: ${Boolean(run.otpEntered)} · Submitted: ${Boolean(run.otpSubmitted)}`);
  $('#cancel').disabled=finished(run)||run.cancelRequested||run.workflowStage==='COMPLETED';
- const screenshot=run.diagnostics?.screenshot?.url;$('#screenshotLink').hidden=!screenshot;if(screenshot)$('#screenshotLink').href=screenshot;
+ const screenshot=run.diagnostics?.screenshot?.url;$('#screenshotLink').hidden=!screenshot;if(screenshot)$('#screenshotLink').href=portalUrl(screenshot);
  $('#diagnosticPanel').hidden=!Object.keys(run.diagnostics??{}).length;setText('#diagnostics',JSON.stringify(run.diagnostics??{},null,2));
  $('#logs').replaceChildren(...run.logs.map(log=>{const li=document.createElement('li');li.textContent=`${new Date(log.time).toLocaleTimeString()} · ${log.workflowStage??''} · ${log.message}`;return li;}));
  setText('#requestCount',`${run.network.length} request hops`);
