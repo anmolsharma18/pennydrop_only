@@ -12,6 +12,14 @@ final class ChromeSession {
     @FunctionalInterface interface NetworkFactory { BrowserNetwork create(ChromeDriver driver,NetworkLedger ledger); }
     @FunctionalInterface interface Sleeper { void sleep(long millis)throws InterruptedException; }
     private ChromeSession(){}
+    static String startupHint(Throwable error) {
+        String message=Objects.toString(error.getMessage(),"").toLowerCase(Locale.ROOT);
+        if(message.contains("missing x server")||message.contains("$display")||message.contains("display is missing"))return "No graphical display; use headless mode on a server.";
+        if(message.contains("permission denied")||message.contains("read-only file system")||message.contains("access denied"))return "Browser or driver filesystem access denied; verify service writable paths.";
+        if(message.contains("cannot find chrome")||message.contains("unable to obtain driver")||message.contains("no such driver"))return "Chrome or matching driver unavailable; verify Selenium cache and binaries.";
+        if(message.contains("devtoolsactiveport")||message.contains("chrome instance exited")||message.contains("chrome failed to start"))return "Chrome exited during startup; verify headless mode, runtime dependencies and service restrictions.";
+        return "Browser or DevTools startup failed; run the local Chrome preflight using the service environment.";
+    }
     static Started open(ChromeOptions options,RunRecord run) {
         return open(options,run,MAX_ATTEMPTS,ChromeDriver::new,BrowserNetwork::new,Thread::sleep);
     }
@@ -27,7 +35,7 @@ final class ChromeSession {
                 run.diagnostic("chromeStartup",List.copyOf(attempts));
                 return new Started(driver,network);
             } catch(WebDriverException e) {
-                attempts.add(Map.of("attempt",attempt,"result","RETRYABLE_FAILURE","type",e.getClass().getSimpleName()));
+                attempts.add(Map.of("attempt",attempt,"result","RETRYABLE_FAILURE","type",e.getClass().getSimpleName(),"hint",startupHint(e)));
                 run.diagnostic("chromeStartup",List.copyOf(attempts));
                 try{if(driver!=null)driver.quit();}catch(RuntimeException ignored){}
                 if(attempt==maxAttempts)throw new IllegalStateException("Chrome and DevTools could not start after "+maxAttempts+" attempts",e);

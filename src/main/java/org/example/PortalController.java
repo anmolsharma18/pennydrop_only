@@ -27,7 +27,7 @@ public class PortalController {
     @GetMapping("/config") public Map<String,Object> config() {
         return Map.of("defaults",settings.defaults(),"runToken",token,"target",KycJourney.TARGET,
                 "targets",Map.of("MEON",KycJourney.TARGET,"RAZORPAY",KycJourney.RAZORPAY_TARGET),
-                "chromeVersion",settings.chromeVersion(),"adminCleanupEnabled",admin.enabled(),"locatorWarning","Post-OTP locators need live DOM verification. No live journey or admin deletion was submitted during development.");
+                "chromeVersion",settings.chromeVersion(),"headlessOnly",settings.headlessOnly(),"adminCleanupEnabled",admin.enabled(),"locatorWarning","Post-OTP locators need live DOM verification. No live journey or admin deletion was submitted during development.");
     }
     @GetMapping("/runs") public List<Map<String,Object>> list() { return runs.list(); }
     @GetMapping("/runs/{id}") public Map<String,Object> get(@PathVariable String id) { return runs.get(id).view(); }

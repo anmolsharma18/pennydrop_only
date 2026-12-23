@@ -69,7 +69,7 @@ class LocalBrowserTest {
             exchange.sendResponseHeaders(code,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();
         });page.start();
         try {
-            PortalSettings settings=new PortalSettings("151",15,5,null,new PortalSettings.Locators("//button[@id='otpSubmit']","#micr1","#bank_address"));
+            PortalSettings settings=new PortalSettings("151",false,15,5,null,new PortalSettings.Locators("//button[@id='otpSubmit']","#micr1","#bank_address"));
             RunInput input=new RunInput("6999999999","Fixture dependency","QA Fixture","TEST0000000","0000123","0000123","Fixture account",RunInput.OtpMode.FIXED,"0007",RunInput.BrowserMode.HEADLESS);
             new KycJourney(settings).executeAt(input,run,"http://127.0.0.1:"+page.getAddress().getPort()+"/");
             assertThat(run.status).withFailMessage("%s",run.error).isEqualTo("SUCCEEDED");
@@ -113,7 +113,7 @@ class LocalBrowserTest {
             exchange.sendResponseHeaders(200,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();
         });page.start();
         try {
-            PortalSettings settings=new PortalSettings("151",3,2,null,new PortalSettings.Locators("//button[@id='otpSubmit']","#micr1","#bank_address"));
+            PortalSettings settings=new PortalSettings("151",false,3,2,null,new PortalSettings.Locators("//button[@id='otpSubmit']","#micr1","#bank_address"));
             RunInput input=new RunInput("6999999999","Fixture dependency","QA Fixture","TEST0000000","0000123","0000123","Fixture account",RunInput.OtpMode.FIXED,"0007",RunInput.BrowserMode.HEADLESS);
             RunRecord run=new RunRecord();new KycJourney(settings).executeAt(input,run,"http://127.0.0.1:"+page.getAddress().getPort()+"/");
             assertThat(run.status).isEqualTo("FAILED");
@@ -132,7 +132,7 @@ class LocalBrowserTest {
         page.createContext("/",exchange->{String path=exchange.getRequestURI().getPath();if(path.equals("/send"))sends.incrementAndGet();if(path.equals("/submit"))submits.incrementAndGet();if(path.equals("/bank"))bankCalls.incrementAndGet();byte[] body=(path.equals("/")?html:"{}").getBytes(StandardCharsets.UTF_8);exchange.getResponseHeaders().set("Content-Type",path.equals("/")?"text/html":"application/json");exchange.sendResponseHeaders(200,body.length);exchange.getResponseBody().write(body);exchange.close();});page.start();
         var worker=java.util.concurrent.Executors.newSingleThreadExecutor();
         try {
-            var settings=new PortalSettings("151",15,2,null,new PortalSettings.Locators("//button[@id='otpSubmit']","#micr1","#bank_address"));
+            var settings=new PortalSettings("151",false,15,2,null,new PortalSettings.Locators("//button[@id='otpSubmit']","#micr1","#bank_address"));
             var input=new RunInput("6999999999","Fixture dependency","QA Fixture","TEST0000000","0000123","0000123","Fixture account",RunInput.OtpMode.FIXED,"0007",RunInput.BrowserMode.HEADLESS);
             RunRecord run=new RunRecord();var future=worker.submit(()->new KycJourney(settings).executeAt(input,run,"http://127.0.0.1:"+page.getAddress().getPort()+"/"));
             if(scenario.equals("cancel")) {

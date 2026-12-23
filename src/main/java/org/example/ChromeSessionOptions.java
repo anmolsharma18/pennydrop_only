@@ -11,7 +11,7 @@ final class ChromeSessionOptions {
         options.addArguments("--window-size=1440,1000","--disable-notifications","--disable-gpu","--no-sandbox","--remote-debugging-address=127.0.0.1");
         // Chromium: false suppresses the native Save password / No thanks bubble.
         options.setExperimentalOption("prefs",Map.of("credentials_enable_service",false));
-        if(mode==RunInput.BrowserMode.HEADLESS)options.addArguments("--headless=new");
+        if(settings.effectiveBrowserMode(mode)==RunInput.BrowserMode.HEADLESS)options.addArguments("--headless=new");
         return options;
     }
 }

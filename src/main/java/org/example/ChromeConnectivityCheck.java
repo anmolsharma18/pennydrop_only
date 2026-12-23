@@ -7,7 +7,7 @@ public final class ChromeConnectivityCheck {
         ChromeSession.Started started=null;
         try {
             String major=System.getProperty("portal.chrome-version","151");
-            PortalSettings settings=new PortalSettings(major,10,3,null,null);
+            PortalSettings settings=new PortalSettings(major,false,10,3,null,null);
             RunRecord run=new RunRecord();
             started=ChromeSession.open(ChromeSessionOptions.create(settings,RunInput.BrowserMode.HEADLESS),run);
             String actual=started.driver().getCapabilities().getBrowserVersion();

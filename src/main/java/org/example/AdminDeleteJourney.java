@@ -22,6 +22,7 @@ public class AdminDeleteJourney {
             RunInput.PennyDropType type=input.pennyDropType();
             run.diagnostic("pennyDropType",type.name());
             AdminCredentials credentials=AdminCredentials.load(Path.of(admin.credentialsDirectory(type)),type);
+            run.diagnostic("effectiveBrowserMode",settings.effectiveBrowserMode(input.browserMode()).name());
             ChromeOptions options=ChromeSessionOptions.create(settings,input.browserMode());
             run.diagnostic("passwordSavePrompt","Disabled in this fresh automation Chrome profile");
             if(admin.url(type).startsWith("http://127.0.0.1:")&&System.getProperty("localChromeBinary")!=null)options.setBinary(System.getProperty("localChromeBinary"));

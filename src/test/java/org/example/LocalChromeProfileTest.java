@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.*;
 class LocalChromeProfileTest {
     @ParameterizedTest @EnumSource(RunInput.BrowserMode.class)
     void chromeActuallyDisablesThePasswordSavePrompt(RunInput.BrowserMode mode)throws Exception {
-        ChromeOptions options=ChromeSessionOptions.create(new PortalSettings("151",10,3,null,null),mode);
+        ChromeOptions options=ChromeSessionOptions.create(new PortalSettings("151",false,10,3,null,null),mode);
         if(System.getProperty("localChromeBinary")!=null)options.setBinary(System.getProperty("localChromeBinary"));
         ChromeDriver driver=new ChromeDriver(options);
         try {

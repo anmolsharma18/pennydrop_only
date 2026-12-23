@@ -60,7 +60,7 @@ class LocalAdminCleanupTest {
         if(mode.equals("standalone")) {
             try {
                 AdminCredentials.save(credentialsDirectory,"fixture-login","fixture-password");
-                PortalSettings settings=new PortalSettings("151",12,3,null,null);
+                PortalSettings settings=new PortalSettings("151",false,12,3,null,null);
                 String localAdmin="http://127.0.0.1:"+server.getAddress().getPort()+"/admin";
                 new AdminDeleteJourney(settings,new AdminCleanupProperties(false,localAdmin,credentialsDirectory.toString(),localAdmin,credentialsDirectory.toString())).execute(DeleteInput.from(input),run);
                 assertThat(run.status).withFailMessage("%s",run.error).isEqualTo("SUCCEEDED");assertThat(run.workflowStage).isEqualTo(WorkflowStage.COMPLETED);

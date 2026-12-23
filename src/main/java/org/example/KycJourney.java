@@ -29,6 +29,7 @@ public class KycJourney {
         try {
             run.status="RUNNING";run.transition(WorkflowStage.APPLICANT_DETAILS,"Starting fresh Chrome session");
             run.diagnostic("pennyDropType",input.pennyDropType().name());
+            run.diagnostic("effectiveBrowserMode",settings.effectiveBrowserMode(input.browserMode()).name());
             ChromeOptions options=ChromeSessionOptions.create(settings,input.browserMode());
             if(!TARGET.equals(target)&&System.getProperty("localChromeBinary")!=null)options.setBinary(System.getProperty("localChromeBinary"));
             run.diagnostic("passwordSavePrompt","Disabled in this fresh automation Chrome profile");
