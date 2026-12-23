@@ -26,6 +26,7 @@ public class KycJourney {
         ChromeDriver driver=null;BrowserNetwork monitor=null;
         Set<String> inspectedRequests=new HashSet<>();List<Map<String,Object>> outcomes=new ArrayList<>();
         JourneyRecordIdentity identity=new JourneyRecordIdentity();
+        java.util.concurrent.atomic.AtomicBoolean bankBeforeOtpObserved=new java.util.concurrent.atomic.AtomicBoolean();
         try {
             run.status="RUNNING";run.transition(WorkflowStage.APPLICANT_DETAILS,"Starting fresh Chrome session");
             run.diagnostic("pennyDropType",input.pennyDropType().name());
@@ -57,9 +58,11 @@ public class KycJourney {
                 if(found!=null){run.diagnostic("otpPage",JourneyPage.describeCurrent(d,run));return found;}
                 d.switchTo().defaultContent();
                 if(JourneyPage.visible(d,By.cssSelector(".dynLengthSet input[name='extraNameKey']")))throw new IllegalStateException("Target uses segmented auto-submit OTP fields instead of the supplied mobile_otp input; no OTP was entered");
-                if(JourneyPage.findActive(d,TargetLocators.IFSC,true)!=null){
-                    run.diagnostic("unexpectedTransition",JourneyPage.describeCurrent(d,run));
-                    throw new IllegalStateException("Unexpected direct bank-page transition: active bank container and enabled bank fields observed before this run entered and submitted OTP");
+                // A transient bank form can be rendered before the OTP section settles. Observe only;
+                // never fill bank details or move to WAITING_FOR_BANK without this run's OTP submission.
+                if(JourneyPage.findActive(d,TargetLocators.IFSC,true)!=null&&bankBeforeOtpObserved.compareAndSet(false,true)){
+                    run.diagnostic("bankBeforeOtpObserved",JourneyPage.describeCurrent(d,run));
+                    run.stage("Bank form appeared before OTP; waiting for the expected OTP section without interacting with bank fields");
                 }
                 return null;
             });
@@ -106,7 +109,12 @@ public class KycJourney {
         } catch(Exception e) {
             if(driver!=null){run.diagnostic("failurePage",JourneyPage.describe(driver,run));screenshot(driver,run,"failure");}
             run.error=e instanceof TimeoutException?"Timed out in "+run.workflowStage+": "+run.step+". See OTP/IFSC container visibility, enabled state and API outcomes in diagnostics. No action was retried.":e.getClass().getSimpleName()+": "+safeMessage(e);
-            if(e instanceof TimeoutException&&run.workflowStage==WorkflowStage.WAITING_FOR_OTP)run.error="Send OTP did not produce a visible, enabled //input[@id='mobile_otp'] in an active container within "+settings.waitSeconds()+" seconds. See diagnostics; HTTP 200 alone does not confirm OTP acceptance. No action was retried.";
+            if(e instanceof TimeoutException&&run.workflowStage==WorkflowStage.WAITING_FOR_OTP){
+                if(bankBeforeOtpObserved.get()){
+                    if(driver!=null)run.diagnostic("unexpectedTransition",JourneyPage.describe(driver,run));
+                    run.error="Unexpected direct bank-page transition: bank fields were observed before OTP, and no active OTP input appeared within "+settings.waitSeconds()+" seconds. OTP verification was not established; no bank details were entered or submitted. Check the target tenant's OTP workflow.";
+                }else run.error="Send OTP did not produce a visible, enabled //input[@id='mobile_otp'] in an active container within "+settings.waitSeconds()+" seconds. See diagnostics; HTTP 200 alone does not confirm OTP acceptance. No action was retried.";
+            }
             if(e instanceof TimeoutException&&run.workflowStage.ordinal()>=WorkflowStage.ADMIN_LOGIN.ordinal())run.error="Admin cleanup timed out in "+run.workflowStage+": "+run.step+". No matched entry, unavailable controls, or unconfirmed success; review admin search diagnostics and actual API outcomes. No delete action was retried.";
             run.status="SETTLING";run.stage(e instanceof CancellationException?"Run cancelled; collecting remaining events before browser cleanup":"Workflow failed; collecting remaining network events");
         } finally {

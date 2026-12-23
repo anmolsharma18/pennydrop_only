@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Opt-in real Selenium/CDP smoke test. Its only destination is a localhost fixture. */
 @EnabledIfSystemProperty(named="localBrowserTest", matches="true")
 class LocalBrowserTest {
-    @ParameterizedTest @ValueSource(strings={"hidden","aria-hidden","disabled","iframe","normal"})
+    @ParameterizedTest @ValueSource(strings={"hidden","aria-hidden","disabled","iframe","normal","transient-bank"})
     void localOnlyJourneyAndActualBrowserNetwork(String layout) throws Exception {
         AtomicInteger send=new AtomicInteger(), submit=new AtomicInteger(), finalSubmit=new AtomicInteger(), proceeds=new AtomicInteger();
         java.util.concurrent.atomic.AtomicBoolean popupScreenshotBeforeProceed=new java.util.concurrent.atomic.AtomicBoolean();
@@ -50,6 +50,7 @@ class LocalBrowserTest {
                 .replace("<input id=\"ifsc\"","<input disabled data-inactive id=\"ifsc\"").replace("<input id=\"account_number\"","<input disabled data-inactive id=\"account_number\"")
                 .replace("<input id=\"reenter_account_number\"","<input disabled data-inactive id=\"reenter_account_number\"").replace("<select id=\"account_type\"","<select disabled data-inactive id=\"account_type\"");
         if(layout.equals("normal"))html=html.replace("<section id=\"bankPage\" hidden>","<template id=\"bankPage\">").replace("Verify bank</button></section>","Verify bank</button></template>");
+        if(layout.equals("transient-bank"))html=html.replace("document.querySelector('#first').hidden=true;document.querySelector('#otpPage').hidden=false;","document.querySelector('#first').hidden=true;document.querySelector('#bankPage').hidden=false;setTimeout(()=>{document.querySelector('#bankPage').hidden=true;document.querySelector('#otpPage').hidden=false;},2000);");
         final String fixtureHtml=html;
         page.createContext("/",exchange->{
             String path=exchange.getRequestURI().getPath();
@@ -93,6 +94,7 @@ class LocalBrowserTest {
             assertThat(java.nio.file.Files.isRegularFile(RunScreenshots.path(run.id,"bank-popup"))).isTrue();assertThat(java.nio.file.Files.isRegularFile(RunScreenshots.path(run.id,"result-page"))).isTrue();
             assertThat(run.view().get("screenshots").toString()).contains("bank-popup","result-page");
             assertThat(diagnostics.get("resultPage").toString()).contains("/result");
+            if(layout.equals("transient-bank"))assertThat(diagnostics).containsKey("bankBeforeOtpObserved");
             var responses=run.network.snapshot();
             assertThat(responses).anyMatch(r->r.url().endsWith("/bank") && Integer.valueOf(200).equals(r.status()));
             assertThat(responses).anyMatch(r->r.url().endsWith("/late") && Integer.valueOf(202).equals(r.status()) && r.state().equals("COMPLETED"));
@@ -144,7 +146,7 @@ class LocalBrowserTest {
             assertThat(run.status).isEqualTo(scenario.equals("cancel")?"CANCELLED":"FAILED");
             assertThat(run.workflowStage).isEqualTo(WorkflowStage.WAITING_FOR_OTP);assertThat(run.otpEntered).isFalse();assertThat(run.otpSubmitted).isFalse();
             assertThat(sends.get()).isEqualTo(1);assertThat(submits.get()).isZero();assertThat(bankCalls.get()).isZero();
-            if(scenario.equals("direct"))assertThat(run.error).contains("Unexpected direct bank-page transition").doesNotContain("bypass");
+            if(scenario.equals("direct"))assertThat(run.error).contains("Unexpected direct bank-page transition","no bank details were entered or submitted").doesNotContain("bypass");
             assertThat(run.view().get("diagnostics").toString()).contains("otpElements","ifscElements","screenshot");
         } finally {worker.shutdownNow();page.stop(0);}
     }
