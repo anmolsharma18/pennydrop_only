@@ -12,13 +12,21 @@ $portalJar = Join-Path $PSScriptRoot 'target/Pennydroponly-1.0-SNAPSHOT.jar'
 if (-not (Test-Path -LiteralPath $portalJar)) {
     throw 'Executable JAR is missing. Run .\mvnw.cmd verify first.'
 }
-$portalJava = Join-Path $env:USERPROFILE '.jdks/temurin-21.0.12.1/bin/java.exe'
-if (-not (Test-Path -LiteralPath $portalJava)) {
-    if ($env:JAVA_HOME -and (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin/java.exe'))) {
-        $portalJava = Join-Path $env:JAVA_HOME 'bin/java.exe'
-    } else {
-        $portalJava = (Get-Command java.exe -ErrorAction Stop).Source
+$portalJava = $null
+if ($env:JAVA_HOME -and (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin/java.exe'))) {
+    $portalJava = Join-Path $env:JAVA_HOME 'bin/java.exe'
+} else {
+    $javaCommand = Get-Command java.exe -ErrorAction SilentlyContinue
+    if ($javaCommand) {
+        $portalJava = $javaCommand.Source
     }
+}
+if (-not $portalJava) {
+    throw 'Java 25 or newer is required. Install a supported JDK and set JAVA_HOME or add its bin directory to PATH.'
+}
+$runtimeVersion = & $portalJava -version 2>&1 | Out-String
+if ($LASTEXITCODE -ne 0 -or $runtimeVersion -notmatch 'version "2[5-9](\.|")|version "(?:[3-9][0-9])(?:\.|")') {
+    throw "Java 25 or newer is required to run the portal. Selected runtime: $runtimeVersion"
 }
 $portalLogs = Join-Path $PSScriptRoot 'inspection'
 New-Item -ItemType Directory -Path $portalLogs -Force | Out-Null

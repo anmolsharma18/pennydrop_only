@@ -10,7 +10,7 @@ const runButtons=disabled=>{for(const id of ['#runButton','#deleteOnlyButton'])$
 const setText=(selector,text)=>{$(selector).textContent=text??'';};
 function otpVisibility(){const fixed=form.elements.otpMode.value==='FIXED'; $('#fixedOtpLabel').hidden=!fixed; form.elements.fixedOtp.required=fixed; form.elements.fixedOtp.disabled=!fixed;}
 function defaults(){for(const [key,value] of Object.entries(config.defaults))if(form.elements[key])form.elements[key].value=value??''; otpVisibility();}
-const savedFields=['pennyDropType','mobile','dependency','name','ifsc','accountNumber','confirmAccountNumber','accountType','otpMode','fixedOtp','browserMode','scheduledLocalTime','notificationEmails'];
+const savedFields=['pennyDropType','mobile','dependency','name','ifsc','accountNumber','confirmAccountNumber','accountType','otpMode','fixedOtp','browserMode','scheduledLocalTime','scheduleFrequency','notificationEmails'];
 function notificationRecipients(){
  const emails=form.elements.notificationEmails.value.split(/[,;\r\n]+/).map(s=>s.trim()).filter(Boolean);
  if(emails.length>20||emails.some(e=>e.length>254||!/^([^\s,;<>@]+)@([^\s,;<>@]+)$/.test(e))){setText('#formError','Enter up to 20 valid notification email addresses.');return null;}
@@ -61,7 +61,7 @@ $('#resetDefaults').addEventListener('click',defaults);
 function journeyInput(){setText('#formError','');
  const a=form.elements.accountNumber,b=form.elements.confirmAccountNumber;b.setCustomValidity(a.value===b.value?'':'Account numbers must match');
  if(!['RANDOM','FIXED'].includes(form.elements.otpMode.value)||!['VISIBLE','HEADLESS'].includes(form.elements.browserMode.value)||!['MEON','RAZORPAY'].includes(form.elements.pennyDropType.value)){setText('#formError','Invalid pennydrop, OTP or browser mode');return;}
- if(!form.reportValidity())return;const input=Object.fromEntries(new FormData(form));delete input.scheduledLocalTime;const emails=notificationRecipients();if(emails===null)return;input.notificationEmails=emails;if(input.otpMode==='RANDOM')input.fixedOtp=null;
+ if(!form.reportValidity())return;const journeyFields=['pennyDropType','mobile','dependency','name','ifsc','accountNumber','confirmAccountNumber','accountType','otpMode','fixedOtp','browserMode'];const input=Object.fromEntries(journeyFields.map(key=>[key,form.elements[key].value]));const emails=notificationRecipients();if(emails===null)return;input.notificationEmails=emails;if(input.otpMode==='RANDOM')input.fixedOtp=null;
  if(['mobile','dependency','name','ifsc','accountNumber','confirmAccountNumber','accountType'].some(key=>!input[key]?.trim())){setText('#formError','All required fields must contain a non-blank value.');return;}
  return input;
 }
@@ -79,13 +79,13 @@ $('#deleteOnlyButton').addEventListener('click',async()=>{
 });
 const scheduleHeaders=()=>({'Content-Type':'application/json','X-Portal-Token':config.runToken});
 $('#scheduleButton').addEventListener('click',async()=>{
- const input=journeyInput();if(!input)return;const scheduledLocalTime=form.elements.scheduledLocalTime.value;
+ const input=journeyInput();if(!input)return;const scheduledLocalTime=form.elements.scheduledLocalTime.value;const frequency=form.elements.scheduleFrequency.value;
  if(!scheduledLocalTime||new Date(scheduledLocalTime+'+05:30').getTime()<=Date.now()){setText('#formError','Choose a future date and time in IST.');return;}
  $('#scheduleButton').disabled=true;
- try{await persistDetails();await api('/api/schedules',{method:'POST',headers:scheduleHeaders(),body:JSON.stringify({input,scheduledLocalTime})});setText('#scheduleMessage','Saved. This schedule will use the form values saved now.');await refreshSchedules();}catch(e){setText('#formError',e.message);}finally{$('#scheduleButton').disabled=false;}
+ try{await persistDetails();await api('/api/schedules',{method:'POST',headers:scheduleHeaders(),body:JSON.stringify({input,scheduledLocalTime,frequency})});setText('#scheduleMessage',`Saved. First trigger: ${scheduledLocalTime.replace('T',' ')} IST; frequency: ${form.elements.scheduleFrequency.selectedOptions[0].text}.`);await refreshSchedules();}catch(e){setText('#formError',e.message);}finally{$('#scheduleButton').disabled=false;}
 });
 async function scheduleAction(s,action){try{
- if(action==='load'){const saved=await api(`/api/schedules/${s.id}/inputs`,{headers:scheduleHeaders()});for(const [key,value] of Object.entries(saved.input))if(form.elements[key])form.elements[key].value=Array.isArray(value)?value.join(', '):(value??'');form.elements.scheduledLocalTime.value=saved.scheduledLocalTime;otpVisibility();await persistDetails(false);setText('#scheduleMessage','Saved inputs loaded and retained in the form. Changing the form does not change an existing schedule.');form.scrollIntoView({behavior:'smooth'});}
+ if(action==='load'){const saved=await api(`/api/schedules/${s.id}/inputs`,{headers:scheduleHeaders()});for(const [key,value] of Object.entries(saved.input))if(form.elements[key])form.elements[key].value=Array.isArray(value)?value.join(', '):(value??'');form.elements.scheduledLocalTime.value=saved.scheduledLocalTime;form.elements.scheduleFrequency.value=saved.frequency??'ONCE';otpVisibility();await persistDetails(false);setText('#scheduleMessage','Saved inputs, time and frequency loaded and retained in the form. Changing the form does not change an existing schedule.');form.scrollIntoView({behavior:'smooth'});}
  else if(action==='report'){const report=await api(`/api/schedules/${s.id}/report`);clearTimeout(polling);render(report);if(!terminal(report.status))watch(report.id);}
  else{await api(`/api/schedules/${s.id}${action==='cancel'?'/cancel':''}`,{method:action==='cancel'?'POST':'DELETE',headers:scheduleHeaders()});await refreshSchedules();}
  }catch(e){setText('#scheduleError',e.message);}}
@@ -93,7 +93,7 @@ async function refreshSchedules(){
  const [items,health]=await Promise.all([api('/api/schedules'),api('/api/scheduler')]);
  setText('#schedulerClock',`${new Date(health.currentTime).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST${health.enabled?'':' — Scheduler disabled'}`);setText('#scheduleError',health.error);
  const signature=JSON.stringify(items);if(signature!==scheduleSignature){scheduleSignature=signature;
- $('#scheduleBody').replaceChildren(...items.map(s=>{const row=document.createElement('tr');for(const value of [s.scheduledLocalTime.replace('T',' ')+' IST',`${s.name} · Mobile ${s.mobileMasked} · Account ${s.accountMasked}`,s.status+(s.message?' · '+s.message:'')]){const td=document.createElement('td');td.textContent=value;row.append(td);}const td=document.createElement('td');for(const [label,action] of [['Load inputs','load'],...(s.runId?[['View run','report']]:[]),...(['PENDING','WAITING_FOR_RUNNER'].includes(s.status)?[['Cancel schedule','cancel']]:[]),...(!['RUNNING','DISPATCHING'].includes(s.status)?[['Delete','delete']]:[])]){const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=label;button.addEventListener('click',()=>scheduleAction(s,action));td.append(button);}row.append(td);return row;}));}
+ $('#scheduleBody').replaceChildren(...items.map(s=>{const row=document.createElement('tr');for(const value of [s.scheduledLocalTime.replace('T',' ')+' IST',s.frequencyLabel,`${s.name} · Mobile ${s.mobileMasked} · Account ${s.accountMasked}`,s.status+(s.message?' · '+s.message:'')]){const td=document.createElement('td');td.textContent=value;row.append(td);}const td=document.createElement('td');for(const [label,action] of [['Load inputs','load'],...(s.runId?[['View last run','report']]:[]),...(['PENDING','WAITING_FOR_RUNNER'].includes(s.status)?[['Cancel schedule','cancel']]:[]),...(!['RUNNING','DISPATCHING'].includes(s.status)?[['Delete','delete']]:[])]){const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=label;button.addEventListener('click',()=>scheduleAction(s,action));td.append(button);}row.append(td);return row;}));}
  const active=items.find(s=>s.status==='RUNNING'&&s.runId);if(active&&(!currentRun||finished(currentRun))&&currentRun?.id!==active.runId)watch(active.runId);
 }
 async function schedulePoll(){try{await refreshSchedules();}catch(e){setText('#scheduleError',`Scheduler monitoring interrupted: ${e.message}`);}setTimeout(schedulePoll,2000);}

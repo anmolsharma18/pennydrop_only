@@ -42,6 +42,14 @@ class PortalTest {
     }
     @Test void staticPortalAndConfigurationDoNotLaunchAnything() throws Exception {
         mvc.perform(get("/")).andExpect(status().isOk());
+        mvc.perform(get("/index.html"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/app.js?v=20261211-frequency")));
+        mvc.perform(get("/app.js?v=20261211-frequency"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("const journeyFields=")));
         mvc.perform(get("/api/config")).andExpect(status().isOk()).andExpect(jsonPath("$.defaults.mobile").value(""));
         mvc.perform(get("/api/runs")).andExpect(status().isOk()); verifyNoInteractions(journey);
     }
@@ -71,11 +79,20 @@ class PortalTest {
         mvc.perform(post("/api/schedules").contentType("application/json").content(body)).andExpect(status().isForbidden());
         mvc.perform(post("/api/schedules").header("X-Portal-Token",t).contentType("application/json").content(body.replace("0007","007"))).andExpect(status().isBadRequest());
         mvc.perform(post("/api/schedules").header("X-Portal-Token",t).contentType("application/json").content(body.replace("2099-10-15","2000-10-15"))).andExpect(status().isBadRequest());
-        var response=mvc.perform(post("/api/schedules").header("X-Portal-Token",t).contentType("application/json").content(body)).andExpect(status().isCreated()).andExpect(jsonPath("$.scheduledAt").value("2099-10-15T05:00:00Z")).andExpect(jsonPath("$.accountNumber").doesNotExist()).andReturn();
+        var response=mvc.perform(post("/api/schedules").header("X-Portal-Token",t).contentType("application/json").content(body)).andExpect(status().isCreated()).andExpect(jsonPath("$.scheduledAt").value("2099-10-15T05:00:00Z")).andExpect(jsonPath("$.frequency").value("ONCE")).andExpect(jsonPath("$.accountNumber").doesNotExist()).andReturn();
         String id=json.readTree(response.getResponse().getContentAsString()).get("id").asText();
         mvc.perform(get("/api/schedules/"+id+"/inputs")).andExpect(status().isForbidden());
         mvc.perform(get("/api/schedules/"+id+"/inputs").header("X-Portal-Token",t)).andExpect(status().isOk()).andExpect(jsonPath("$.input.accountNumber").value("0000123")).andExpect(jsonPath("$.input.fixedOtp").value("0007"));
         mvc.perform(post("/api/schedules/"+id+"/cancel").header("X-Portal-Token",t)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        mvc.perform(delete("/api/schedules/"+id).header("X-Portal-Token",t)).andExpect(status().isNoContent());verifyNoInteractions(journey);
+    }
+    @Test void scheduleAcceptsAndReturnsRecurringFrequency() throws Exception {
+        String t=token();String body="{\"input\":"+valid+",\"scheduledLocalTime\":\"2099-10-15T10:30\",\"frequency\":\"TWICE_A_DAY\"}";
+        var response=mvc.perform(post("/api/schedules").header("X-Portal-Token",t).contentType("application/json").content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.frequency").value("TWICE_A_DAY"))
+                .andExpect(jsonPath("$.frequencyLabel").value("Twice a day")).andReturn();
+        String id=json.readTree(response.getResponse().getContentAsString()).get("id").asText();
+        mvc.perform(get("/api/schedules/"+id+"/inputs").header("X-Portal-Token",t)).andExpect(status().isOk()).andExpect(jsonPath("$.frequency").value("TWICE_A_DAY"));
         mvc.perform(delete("/api/schedules/"+id).header("X-Portal-Token",t)).andExpect(status().isNoContent());verifyNoInteractions(journey);
     }
     @Test void deleteOnlyValidatesMinimalInputsAndNeverInvokesTheKycJourney()throws Exception {

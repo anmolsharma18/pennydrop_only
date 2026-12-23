@@ -1,6 +1,6 @@
 # Local KYC QA runner
 
-This reuses the IntelliJ workspace's Maven project (`org.example:Pennydroponly`). Java source and bytecode target **Java 17**. The portal serves from Spring Boot on `127.0.0.1:8080`. Startup and page loading do not create new runs; previously saved schedules can launch when they become due while the application is running. Automated tests never launch the live journey. The browser starts only from an explicit **Run journey** submission or a schedule saved by the user when it becomes due.
+This reuses the IntelliJ workspace's Maven project (`org.example:Pennydroponly`). Java source and bytecode target **Java 25 LTS**. The portal serves from Spring Boot on `127.0.0.1:8080`. Startup and page loading do not create new runs; previously saved schedules can launch when they become due while the application is running. Automated tests never launch the live journey. The browser starts only from an explicit **Run journey** submission or a schedule saved by the user when it becomes due.
 
 ## Setup and launch
 
@@ -8,7 +8,7 @@ Quick launch on this
 
 Windows workspace: run `powershell -ExecutionPolicy Bypass -File .\start-portal.ps1` from the project folder. It starts the existing built JAR in the background, reuses the downloaded browser cache, and waits for an HTTP 200 portal response. It does not create a new KYC run; saved schedules are resumed according to the recovery rules below. Logs and the process ID are in `inspection/portal.log`, `portal-error.log`, and `portal.pid`.
 
-1. Install a JDK 17 (or a supported newer JDK), and set `JAVA_HOME` to its installation directory. In IntelliJ, reload `pom.xml` as a Maven project, choose that JDK for the project and Maven runner, and use language level 17. This workspace's project SDK was changed from JDK 26 to its already registered `temurin-21` SDK, with language level 17; builds use `--release 17`.
+1. Install a JDK 25 LTS and set `JAVA_HOME` to its installation directory. In IntelliJ, reload `pom.xml` as a Maven project, choose JDK 25 for the project and Maven runner, and use language level 25; Maven compiles with `--release 25`. The `start-portal.ps1` launcher uses `JAVA_HOME` (or `java.exe` on `PATH`) and requires Java 25 or newer.
 2. In PowerShell, from this project directory:
 
    ```powershell
@@ -40,7 +40,7 @@ Chrome DevTools is bound to `127.0.0.1`, and the launcher forces the JVM to use 
 
 For each run, Chrome and its DevTools session are opened as one startup operation and retried up to three times before any target navigation, field entry, or click. Each failed attempt is closed, and the run diagnostics record the attempt number and failure type. This recovers from a transient debugging-port/session failure without repeating a live journey action.
 
-Do not change the Chrome major alone: update the Selenium/CDP dependencies to matching supported versions too. CDP is version-dependent; see [Selenium DevTools documentation](https://www.selenium.dev/documentation/webdriver/bidirectional/chrome_devtools/) and [Selenium Manager documentation](https://www.selenium.dev/documentation/selenium_manager/). Java 17 is supported by [Spring Boot 3.5](https://docs.spring.io/spring-boot/3.5/system-requirements.html).
+Do not change the Chrome major alone: update the Selenium/CDP dependencies to matching supported versions too. CDP is version-dependent; see [Selenium DevTools documentation](https://www.selenium.dev/documentation/webdriver/bidirectional/chrome_devtools/) and [Selenium Manager documentation](https://www.selenium.dev/documentation/selenium_manager/). Java 25 is supported by [Spring Boot 3.5](https://docs.spring.io/spring-boot/3.5/system-requirements.html).
 
 `BrowserNetwork` uses Selenium's supported `DevTools`, `Command` and `Event` APIs with the pinned CDP module. It creates the session, installs lifecycle listeners, and enables `Network` **before** target navigation. It does not make independent HTTP API calls, use response-body interception, disable CORS, or change OTP validation.
 
@@ -103,11 +103,11 @@ A separate manual `ReadOnlyTargetInspector` utility (not a JUnit test) inspects 
 
 ## Schedule a journey in IST
 
-Fill the **same Run inputs**, including OTP and browser modes. Choose **Schedule date and time (IST)** and click **Save schedule**. The date/time is interpreted as `Asia/Kolkata` (UTC+05:30), regardless of the browser or computer timezone. It must be in the future. The saved schedule captures those form values; subsequent form edits do not change it. **Run journey** still launches immediately and ignores the schedule date/time.
+Fill the **same Run inputs**, including OTP and browser modes. Choose **Schedule date and time (IST)**, select a **Frequency**, and click **Save schedule**. The date/time is interpreted as `Asia/Kolkata` (UTC+05:30), regardless of the browser or computer timezone, and must be in the future. It is the first trigger and anchor for all later occurrences. Available frequencies are Once, every 15 minutes, every 30 minutes, every hour, every 2 hours, every 6 hours, once a day (24 hours), twice a day (12 hours), and thrice a day (8 hours). The saved schedule captures those form values; subsequent form edits do not change it. Existing schedules and API requests without a frequency remain one-time schedules. **Run journey** still launches immediately and ignores the schedule date/time and frequency.
 
 **Saved schedules** shows status and masked mobile/account numbers. **Load inputs** restores saved values into the existing form; cancel the old pending schedule and save a new one to reschedule. **Cancel schedule** prevents a pending launch. Use **Cancel run** in the monitor for an already launched journey. **View run** opens its progress, screenshots and report. **Delete** removes the stored schedule and its saved inputs/report; it does not delete screenshot files.
 
-Keep Spring Boot running and the computer awake. This is an application scheduler, not a Windows task/wake service. Due jobs are checked every second and use the same single-run worker as manual launches. Busy jobs show `WAITING_FOR_RUNNER` and launch when that runner becomes free. Future pending schedules survive a restart. Schedules whose time passed while the portal was stopped, or by more than 60 seconds before dispatch after a suspend/stall, are marked `MISSED`. Jobs claimed/running during a restart become `INTERRUPTED` and never retry automatically. Review their report and target state before scheduling again. No Selenium action is retried by the scheduler.
+Keep Spring Boot running and the computer awake. This is an application scheduler, not a Windows task/wake service. Due jobs are checked every second and use the same single-run worker as manual launches. Busy jobs show `WAITING_FOR_RUNNER` and launch when that runner becomes free. Future pending schedules survive a restart. One-time schedules whose time passed while the portal was stopped, or by more than 60 seconds before dispatch after a suspend/stall, are marked `MISSED`. One-time jobs claimed/running during a restart become `INTERRUPTED` and never retry automatically. Recurring schedules also never replay an interrupted or missed occurrence: they advance from their original anchor to the next future interval, preventing a burst of catch-up journeys. No Selenium action is retried by the scheduler.
 
 Schedules and completed scheduled-run reports are saved with atomic replacement in `data/scheduler/schedules.enc` using AES-GCM. The local key is `data/scheduler/schedule.key`; retain both files to preserve schedules. Both are excluded from Git. The key is stored on the same computer, so anyone with access to both can decrypt the data. Restrict access to this workspace and protect any OneDrive backups. Reports/screenshots retain the existing local privacy and cleanup behavior. Screenshots are in `target/run-artifacts`; `mvn clean` removes them.
 

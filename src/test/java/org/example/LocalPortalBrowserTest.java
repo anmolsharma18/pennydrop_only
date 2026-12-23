@@ -41,17 +41,19 @@ class LocalPortalBrowserTest {
                 WebElement field=driver.findElement(By.name(entry.getKey()));field.clear();field.sendKeys(entry.getValue());
             }
             ((JavascriptExecutor)driver).executeScript("document.querySelector('[name=scheduledLocalTime]').value='2099-10-15T10:30';");
+            new Select(driver.findElement(By.name("scheduleFrequency"))).selectByValue("EVERY_30_MINUTES");
             driver.findElement(By.name("notificationEmails")).sendKeys("one@example.test; two@example.test");
             wait.until(ExpectedConditions.textToBePresentInElementLocated(By.id("savedDetailsMessage"),"saved automatically"));
             driver.navigate().refresh();wait.until(ExpectedConditions.elementToBeClickable(By.id("runButton")));
             assertThat(driver.findElement(By.name("accountNumber")).getDomProperty("value")).isEqualTo("0000123");
             assertThat(driver.findElement(By.name("fixedOtp")).getDomProperty("value")).isEqualTo("0007");
             assertThat(driver.findElement(By.name("notificationEmails")).getDomProperty("value")).isEqualTo("one@example.test; two@example.test");
+            assertThat(new Select(driver.findElement(By.name("scheduleFrequency"))).getFirstSelectedOption().getAttribute("value")).isEqualTo("EVERY_30_MINUTES");
             driver.findElement(By.id("saveDetails")).click();
             wait.until(ExpectedConditions.textToBePresentInElementLocated(By.id("savedDetailsMessage"),"saved on this computer"));
             driver.findElement(By.id("scheduleButton")).click();
             wait.until(ExpectedConditions.numberOfElementsToBe(By.cssSelector("#scheduleBody tr"),1));
-            assertThat(driver.findElement(By.id("scheduleBody")).getText()).contains("2099-10-15 10:30 IST","PENDING","QA Fixture");verifyNoInteractions(journey);
+            assertThat(driver.findElement(By.id("scheduleBody")).getText()).contains("2099-10-15 10:30 IST","Every 30 minutes","PENDING","QA Fixture");verifyNoInteractions(journey);
             driver.findElement(By.name("accountNumber")).clear();driver.findElement(By.name("accountNumber")).sendKeys("1234");
             driver.findElement(By.xpath("//tbody[@id='scheduleBody']//button[text()='Load inputs']")).click();
             wait.until(d->d.findElement(By.name("accountNumber")).getAttribute("value").equals("0000123"));
