@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Opt-in real Selenium/CDP smoke test. Its only destination is a localhost fixture. */
 @EnabledIfSystemProperty(named="localBrowserTest", matches="true")
 class LocalBrowserTest {
-    @ParameterizedTest @ValueSource(strings={"hidden","aria-hidden","disabled","iframe","normal","transient-bank"})
+    @ParameterizedTest @ValueSource(strings={"hidden","aria-hidden","disabled","iframe","normal","transient-bank","transient-ifsc","persistent-ifsc"})
     void localOnlyJourneyAndActualBrowserNetwork(String layout) throws Exception {
         AtomicInteger send=new AtomicInteger(), submit=new AtomicInteger(), finalSubmit=new AtomicInteger(), proceeds=new AtomicInteger();
         java.util.concurrent.atomic.AtomicBoolean popupScreenshotBeforeProceed=new java.util.concurrent.atomic.AtomicBoolean();
@@ -51,6 +51,15 @@ class LocalBrowserTest {
                 .replace("<input id=\"reenter_account_number\"","<input disabled data-inactive id=\"reenter_account_number\"").replace("<select id=\"account_type\"","<select disabled data-inactive id=\"account_type\"");
         if(layout.equals("normal"))html=html.replace("<section id=\"bankPage\" hidden>","<template id=\"bankPage\">").replace("Verify bank</button></section>","Verify bank</button></template>");
         if(layout.equals("transient-bank"))html=html.replace("document.querySelector('#first').hidden=true;document.querySelector('#otpPage').hidden=false;","document.querySelector('#first').hidden=true;document.querySelector('#bankPage').hidden=false;setTimeout(()=>{document.querySelector('#bankPage').hidden=true;document.querySelector('#otpPage').hidden=false;},2000);");
+        if (layout.endsWith("-ifsc")) {
+            html = html.replace("<input id=\"ifsc\" onblur=\"populate()\">",
+                    "<input id=\"ifsc\" onblur=\"populate()\"><div id=\"errorIfscifsc\" hidden>IFSC must be 11 characters</div>")
+                    .replace("async function populate(){", "async function populate(){document.getElementById('errorIfscifsc').hidden=false;");
+            if (layout.equals("transient-ifsc")) {
+                html = html.replace("fetch('/late');",
+                        "setTimeout(()=>{document.getElementById('errorIfscifsc').hidden=true;fetch('/late');},1500);");
+            }
+        }
         final String fixtureHtml=html;
         page.createContext("/",exchange->{
             String path=exchange.getRequestURI().getPath();
@@ -73,6 +82,14 @@ class LocalBrowserTest {
             PortalSettings settings=new PortalSettings("151",false,15,5,null,new PortalSettings.Locators("//button[@id='otpSubmit']","#micr1","#bank_address"));
             RunInput input=new RunInput("6999999999","Fixture dependency","QA Fixture","TEST0000000","0000123","0000123","Fixture account",RunInput.OtpMode.FIXED,"0007",RunInput.BrowserMode.HEADLESS);
             new KycJourney(settings).executeAt(input,run,"http://127.0.0.1:"+page.getAddress().getPort()+"/");
+            if (layout.equals("persistent-ifsc")) {
+                assertThat(run.status).isEqualTo("FAILED");
+                assertThat(run.error).contains("Target validation: IFSC must be 11 characters");
+                assertThat(bankValues.get()).isNull();
+                assertThat(finalSubmit.get()).isZero();
+                assertThat(proceeds.get()).isZero();
+                return;
+            }
             assertThat(run.status).withFailMessage("%s",run.error).isEqualTo("SUCCEEDED");
             assertThat(run.workflowStage).isEqualTo(WorkflowStage.COMPLETED);assertThat(run.otpEntered).isTrue();assertThat(run.otpSubmitted).isTrue();
             assertThat(bankValues.get()).containsEntry("ifsc",input.ifsc()).containsEntry("account",input.accountNumber()).containsEntry("confirmation",input.confirmAccountNumber()).containsEntry("type",input.accountType());
